@@ -69,13 +69,12 @@ The old environment is never deleted. Remove it yourself once murmly works.
 ## Why 3.14 and not 3.15
 
 On 2026-12-07 two locked packages had no build for Python 3.15:
-`onnxruntime` 1.31.0 and `ctranslate2` 4.8.1. Neither publishes a source
+`onnxruntime` 1.31.1 and `ctranslate2` 4.8.1. Neither publishes a source
 distribution either, so `uv sync --locked` on 3.15 stops with:
 
 ```text
-error: Distribution `onnxruntime==1.31.0 @ registry+https://pypi.org/simple` can't be installed because it doesn't have a source distribution or wheel for the current platform
-
-hint: You're using CPython 3.15 (`cp315`), but `onnxruntime` (v1.31.0) only has wheels with the following Python ABI tags: `cp312`, `cp313`, `cp313t`, `cp314`, `cp314t`
+error: Distribution `onnxruntime==1.31.1 @ registry+https://pypi.org/simple` can't be installed because it doesn't have a source distribution or wheel for the current platform
+hint: You're using CPython 3.15 (`cp315`), but `onnxruntime` (v1.31.1) only has wheels with the following Python ABI tags: `cp312`, `cp313`, `cp313t`, `cp314`, `cp314t`
 ```
 
 The GPU build, `onnxruntime-gpu` 1.24.4, is pinned for CUDA 12 (see
