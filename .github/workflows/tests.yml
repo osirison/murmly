@@ -31,10 +31,13 @@ jobs:
         # cannot resolve for a platform, fails here rather than on the first
         # person to try it.
         #
-        # macos-14 rather than macos-13: onnxruntime stopped publishing an
-        # Intel wheel at 1.24.1, so Apple Silicon on macOS 14 is the floor and
-        # an Intel runner could not install the transcription stack at all.
-        os: ["ubuntu-latest", "windows-latest", "macos-14"]
+        # Apple Silicon only: onnxruntime stopped publishing an Intel wheel at
+        # 1.24.1, so an Intel runner could not install the transcription stack
+        # at all. macos-15, because GitHub refuses macos-14 jobs ("The
+        # configuration 'macos-14-arm64-us-default' is not supported"). The
+        # `name` label below, not this value, is what the required checks
+        # match, so changing it leaves the ruleset as it is.
+        os: ["ubuntu-latest", "windows-latest", "macos-15"]
         # Each of these names an `os` the matrix already declares, so it adds
         # the label to those combinations rather than creating new ones. An
         # include entry sharing no key with the matrix would overwrite the
@@ -44,7 +47,7 @@ jobs:
             name: Linux
           - os: windows-latest
             name: Windows
-          - os: macos-14
+          - os: macos-15
             name: macOS
 
     steps:
