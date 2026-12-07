@@ -17,8 +17,8 @@
 # default is 3.14: docs/agent-notes/rebuilding-the-environment-after-a-python-upgrade.md
 #
 # The old environment is moved aside to `.venv.py<version>-<date>`, never
-# deleted, so nothing is lost if the rebuild fails. Remove it yourself once
-# murmly works again.
+# deleted, so it is still there if the rebuild fails; the script then says what
+# it left and how to run again. Remove it yourself once murmly works again.
 
 set -euo pipefail
 
@@ -31,9 +31,11 @@ PYTHON_REQUEST="3.14"
 CHECK_ONLY=0
 WATCH_SECONDS=30
 
-# Where the old environment went, once it has been moved. Read by the exit
-# trap, so a failure part way through still says where it is.
+# Where the old environment went once it has been moved, and whether the
+# service was stopped. Read by the exit trap, so a failure part way through
+# still says what state it left.
 ASIDE=""
+SERVICE_STOPPED=0
 
 # ---------------------------------------------------------------- output ----
 
@@ -93,7 +95,7 @@ old_has() {
 #: `version_info`, `python -m venv` writes `version`.
 old_python_tag() {
     local version
-    version="$(sed -n -E 's/^version(_info)? *= *([0-9]+)\.([0-9]+).*/\2\3/p' "$VENV/pyvenv.cfg" 2>/dev/null | head -n 1)"
+    version="$(sed -n -E 's/^version(_info)? *= *([0-9]+)\.([0-9]+).*/\2\3/p' "$VENV/pyvenv.cfg" 2>/dev/null | head -n 1 || true)"
     printf 'py%s' "${version:-unknown}"
 }
 
@@ -128,8 +130,17 @@ service_runs_here() {
 
 on_exit() {
     local status=$?
-    if [ "$status" -ne 0 ] && [ -n "$ASIDE" ]; then
+    if [ "$status" -eq 0 ]; then
+        return 0
+    fi
+    if [ -n "$ASIDE" ]; then
         warn "Stopped before the end. The old environment is kept at $ASIDE"
+        note "To run this again with what the old one had, move the new .venv out of the way, then:"
+        note "    mv -- '$ASIDE' '$VENV'"
+        note "    $REPO/scripts/rebuild-environment.sh"
+    fi
+    if [ "$SERVICE_STOPPED" -eq 1 ]; then
+        warn "$UNIT is stopped. Once the environment works: systemctl --user start $UNIT"
     fi
 }
 
@@ -191,6 +202,7 @@ rebuild() {
         step "Service"
         info "Stopping $UNIT while the environment is rebuilt"
         systemctl --user stop "$UNIT" || true
+        SERVICE_STOPPED=1
     fi
 
     if [ "$had_venv" -eq 1 ]; then
@@ -299,6 +311,7 @@ restart_service() {
     fi
     info "Starting $UNIT"
     systemctl --user restart "$UNIT"
+    SERVICE_STOPPED=0
 
     local before after state elapsed=0
     before="$(systemctl --user show --property=NRestarts --value "$UNIT")"
@@ -329,20 +342,24 @@ main() {
                 PYTHON_REQUEST="$2"
                 shift
                 ;;
+            --python=*) PYTHON_REQUEST="${1#--python=}" ;;
             --check) CHECK_ONLY=1 ;;
             --watch)
                 [ $# -ge 2 ] || fail "--watch needs a number of seconds."
-                case "$2" in
-                    ''|*[!0-9]*) fail "--watch needs a whole number of seconds, not: $2" ;;
-                esac
                 WATCH_SECONDS="$2"
                 shift
                 ;;
+            --watch=*) WATCH_SECONDS="${1#--watch=}" ;;
             -h|--help) usage; return 0 ;;
             *) printf 'Unknown option: %s\n\n' "$1" >&2; usage >&2; return 2 ;;
         esac
         shift
     done
+
+    [ -n "$PYTHON_REQUEST" ] || fail "--python needs a version, such as 3.14."
+    case "$WATCH_SECONDS" in
+        ''|*[!0-9]*) fail "--watch needs a whole number of seconds, not: $WATCH_SECONDS" ;;
+    esac
 
     if [ "$(uname -s)" != "Linux" ]; then
         fail "This script is for Linux. On Windows, run: .\\bootstrap.ps1 upgrade"

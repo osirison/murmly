@@ -3,6 +3,9 @@ __pycache__/
 *.pyc
 *.egg-info/
 .venv/
+# Old environments scripts/rebuild-environment.sh moved aside. uv's own venvs
+# ignore themselves; one made by `python -m venv` before 3.13 does not.
+.venv.*/
 build/
 dist/
 
