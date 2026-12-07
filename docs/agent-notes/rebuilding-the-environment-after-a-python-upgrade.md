@@ -50,6 +50,12 @@ the service, moves the old `.venv` aside to `.venv.py314-<date>`, runs the same
 Runtime if the old environment had it, then restarts the service and watches
 it for 30 seconds. `--check` does only the dry run and the report.
 
+On a terminal, `murmly sync` asks whether to run synthesis on the GPU, and
+that answer stands. With nothing attached to answer, `murmly sync` declines,
+so the script restores the GPU build itself when the old environment had it.
+It tries that build with a dry run first, and keeps the CPU build when the GPU
+one has no build for the chosen Python.
+
 The new environment uses uv's own build of Python (`--managed-python`), kept
 under uv's data folder rather than `/usr/bin`, so the next distribution
 upgrade does not change it. uv downloads that build if the machine has none.

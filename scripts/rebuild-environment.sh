@@ -135,10 +135,15 @@ on_exit() {
 
 # ----------------------------------------------------------------- steps ----
 
+#: A dry run of the sync below, with `--extra cuda` when the old environment
+#: had it (passed in as `$@`), so a Python the GPU wheels do not cover fails
+#: here, before anything is moved. The `gui` extra is left out: its wheels are
+#: abi3, so they do not depend on the Python version, and `murmly sync` drops
+#: it by itself on a glibc too old for them.
 check_lock_installs() {
     step "Checking that uv.lock installs on Python $PYTHON_REQUEST"
     local output
-    if ! output="$(uv sync --project "$REPO" --locked --dry-run --managed-python --python "$PYTHON_REQUEST" 2>&1)"; then
+    if ! output="$(uv sync --project "$REPO" --locked --dry-run --managed-python --python "$PYTHON_REQUEST" "$@" 2>&1)"; then
         printf '%s\n' "$output" >&2
         fail "The locked packages do not install on Python $PYTHON_REQUEST, so the environment was left alone.
     A package above has no build for that Python. Pick another with --python,
@@ -166,7 +171,11 @@ rebuild() {
         info "Speech output:        $([ "$had_tts" -eq 1 ] && echo yes || echo no)"
     fi
 
-    check_lock_installs
+    if [ "$had_cuda" -eq 1 ]; then
+        check_lock_installs --extra cuda
+    else
+        check_lock_installs
+    fi
 
     if [ "$CHECK_ONLY" -eq 1 ]; then
         step "Done"
@@ -215,7 +224,12 @@ rebuild() {
 
     if [ "$had_gpu_onnxruntime" -eq 1 ]; then
         if [ "$had_cuda" -eq 1 ] && [ "$had_tts" -eq 1 ]; then
-            restore_gpu_onnxruntime
+            if ! restore_gpu_onnxruntime; then
+                # The CPU build is already gone at this point. The same sync
+                # again puts it back, so speech output still works.
+                warn "The GPU build of ONNX Runtime did not install. Putting the CPU build back."
+                murmly "${arguments[@]}"
+            fi
         else
             warn "The old environment had the GPU build of ONNX Runtime without both the cuda extra and speech output, so it was not restored."
         fi
@@ -244,6 +258,12 @@ rebuild() {
 #: environment from `VIRTUAL_ENV` or the current folder, not from `--project`.
 #: `murmly sync` gets away with `--project` because `uv run` sets
 #: `VIRTUAL_ENV`; this script may be run from any folder.
+#:
+#: Never leaves the environment with no ONNX Runtime at all: the GPU build is
+#: tried with a dry run before the CPU build is removed, and when it has no
+#: build for this Python the CPU build stays and the rebuild carries on. A
+#: failed install after the removal returns nonzero, and the caller syncs the
+#: CPU build back.
 restore_gpu_onnxruntime() {
     step "GPU build of ONNX Runtime"
     local python="$VENV/bin/python"
@@ -251,10 +271,20 @@ restore_gpu_onnxruntime() {
         info "Already installed."
         return 0
     fi
+    # On a terminal `murmly sync` has just asked this question itself, and the
+    # build is missing only because the person said no. That answer stands.
+    if [ -t 0 ]; then
+        note "Left on the CPU build, as answered above. murmly sync offers it again next time."
+        return 0
+    fi
     local version
     version="$(gpu_onnxruntime_version)"
     if [ -z "$version" ]; then
         fail "Could not read ONNXRUNTIME_GPU_VERSION from src/murmly/environment.py."
+    fi
+    if ! uv pip install --dry-run --python "$python" "onnxruntime-gpu==$version" >/dev/null 2>&1; then
+        warn "onnxruntime-gpu==$version does not install on this Python, so speech output stays on the CPU build."
+        return 0
     fi
     info "The old environment had it. Installing onnxruntime-gpu==$version"
     uv pip uninstall --python "$python" onnxruntime || true
