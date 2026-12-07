@@ -33,7 +33,8 @@ jobs:
         #
         # Apple Silicon only: onnxruntime stopped publishing an Intel wheel at
         # 1.24.1, so an Intel runner could not install the transcription stack
-        # at all. macos-15, because GitHub no longer runs macos-14 jobs. The
+        # at all. macos-15, because GitHub refuses macos-14 jobs ("The
+        # configuration 'macos-14-arm64-us-default' is not supported"). The
         # `name` label below, not this value, is what the required checks
         # match, so changing it leaves the ruleset as it is.
         os: ["ubuntu-latest", "windows-latest", "macos-15"]
