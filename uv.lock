@@ -539,7 +539,7 @@ wheels = [
 
 [[package]]
 name = "kokoro-onnx"
-version = "0.6.1"
+version = "0.7.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "espeakng-loader" },
@@ -547,9 +547,9 @@ dependencies = [
     { name = "onnxruntime" },
     { name = "phonemizer" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/6b/ef/b58dedba0a1417f16352352787fbcfcbaa0b907e284c2ea3ebaf5541109a/kokoro_onnx-0.6.1.tar.gz", hash = "sha256:7bbdb66dd53775f71088a99999a9aefdad240740daf54cb09410d8bb1e294e35", size = 69799, upload-time = "2026-08-19T00:40:37.021Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/08/d5/edd5e57e98011cc5d50bdbd2fe02333c72809e477e9ce92157f3cbb441f6/kokoro_onnx-0.7.0.tar.gz", hash = "sha256:4f9115df480b9c7faff2d30677e9e245aff112f01884597e6fd985ae135c5231", size = 91242, upload-time = "2026-12-26T02:42:49.386Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/60/e1/a27e5a70a525a5ee1fd5357596f07b724d02ff317f134e86cb6e3d9db968/kokoro_onnx-0.6.1-py3-none-any.whl", hash = "sha256:50c8de4950d601df41428ee5462a48c8a78bef441bf671f2492e070ef44d8a32", size = 26084, upload-time = "2026-08-19T00:40:35.746Z" },
+    { url = "https://files.pythonhosted.org/packages/9e/a0/fc3306423bdca6d0fecafe849e59a757f521b575eda5ed53c6f59f12c2e7/kokoro_onnx-0.7.0-py3-none-any.whl", hash = "sha256:59ccb1cb2dab49eb03865b1b19c1a30a27fc9151c376942caff0929b0b26ec0e", size = 27391, upload-time = "2026-12-26T02:42:48.103Z" },
 ]
 
 [[package]]
