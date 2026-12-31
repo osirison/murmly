@@ -304,12 +304,12 @@ from one that is.
 
 ### Requirement: Only the message is spoken
 
-By default the announcement MUST be the signal followed by the message, and nothing that names the agent, the project or the branch. A sentence naming them SHALL be spoken before the message only when the person has turned it on. The diagnostic record, when one is kept, SHALL still name them whether or not the sentence is spoken.
+By default the words of an announcement MUST be only what is taken from the finished turn's message: the marked passage, or the extract when there is none. A sentence naming the agent, the project or the branch MUST NOT be spoken unless the person has turned it on, and then it SHALL come before the message. The diagnostic record, when one is kept, SHALL still name them either way.
 
-#### Scenario: By default only the message follows the signal
+#### Scenario: By default only the message is spoken
 
 - **WHEN** a turn ends and the person has not turned the session sentence on
-- **THEN** the signal is produced and only the message follows it
+- **THEN** the only words spoken are those taken from the message
 - **AND** no agent, project or branch is spoken
 
 #### Scenario: The person has turned the session sentence on

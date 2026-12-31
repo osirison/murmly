@@ -3,7 +3,7 @@
 Here is what it sounds like. You look away from the terminal. When the agent
 finishes its turn, you hear three rising notes, then the agent's own summary
 of what it did. Nothing else is spoken: not the agent, the project, or the
-branch. Turn that on with `MURMLY_ANNOUNCE_CONTEXT=1`.
+branch. To hear those too, set `MURMLY_ANNOUNCE_CONTEXT=1`.
 
 | | |
 | --- | --- |

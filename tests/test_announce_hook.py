@@ -1027,9 +1027,12 @@ class OnlyTheMessageEndToEndTests(unittest.TestCase):
         path = str(directory / "d.sock")
         frames: list[dict] = []
 
-        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        try:
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            server.bind(path)
+        except OSError:
+            self.skipTest("could not create a UNIX socket on this platform")
         self.addCleanup(server.close)
-        server.bind(path)
         server.listen(1)
         server.settimeout(15)
 
