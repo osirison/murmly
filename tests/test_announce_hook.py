@@ -1015,13 +1015,21 @@ class OnlyTheMessageTests(unittest.TestCase):
 class OnlyTheMessageEndToEndTests(unittest.TestCase):
     """The shipped script against a fake daemon: what is actually sent to speak."""
 
-    def _speak_frames(self, rows: list[dict]) -> list[dict]:
+    def _speak_frames(self, rows: list[dict], *, camel_case: bool = False) -> list[dict]:
         if not hasattr(socket, "AF_UNIX"):
             self.skipTest("no AF_UNIX on this platform")
         directory = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, directory, True)
+        # A repository on a branch of its own, so the old sentence would have
+        # named both the project and the branch.
         project = directory / "secretproject"
-        project.mkdir()
+        git = ["git", "-c", "user.email=t@example.com", "-c", "user.name=t", "-c", "commit.gpgsign=false"]
+        subprocess.run([*git, "init", "-b", "secretbranch", str(project)], check=True, capture_output=True)
+        subprocess.run(
+            [*git, "-C", str(project), "commit", "--allow-empty", "-m", "first"],
+            check=True,
+            capture_output=True,
+        )
         transcript = directory / "transcript.jsonl"
         transcript.write_text(jsonl(rows), encoding="utf-8")
         path = str(directory / "d.sock")
@@ -1056,12 +1064,16 @@ class OnlyTheMessageEndToEndTests(unittest.TestCase):
 
         thread = threading.Thread(target=daemon, daemon=True)
         thread.start()
+        # Copilot's `agentStop` alias sends the same fields in camelCase.
+        transcript_key, message_key = (
+            ("transcriptPath", "lastAssistantMessage") if camel_case else ("transcript_path", "last_assistant_message")
+        )
         subprocess.run(
             [sys.executable, str(REPO / "hooks" / "murmly-announce.py")],
             input=json.dumps(
                 {
-                    "transcript_path": str(transcript),
-                    "last_assistant_message": "<voice-note>All done here.</voice-note>",
+                    transcript_key: str(transcript),
+                    message_key: "<voice-note>All done here.</voice-note>",
                     "cwd": str(project),
                 }
             ),
@@ -1086,7 +1098,7 @@ class OnlyTheMessageEndToEndTests(unittest.TestCase):
         self.assertEqual(announce.SOURCE_VOICE_NOTE, frames[0]["name"])
         self.assertEqual("All done here.", frames[0]["text"])
         for frame in frames:
-            for word in ("Claude Code", "Copilot", "secretproject", "branch"):
+            for word in ("Claude Code", "Copilot", "secretproject", "secretbranch", "branch"):
                 self.assertNotIn(word, frame["text"])
 
     def test_claude_code_speaks_only_the_message(self) -> None:
@@ -1096,6 +1108,10 @@ class OnlyTheMessageEndToEndTests(unittest.TestCase):
     def test_copilot_speaks_only_the_message(self) -> None:
         rows = [{"type": "assistant.message", "data": {"content": "earlier"}}]
         self._assert_only_the_message(self._speak_frames(rows))
+
+    def test_copilot_agent_stop_alias_speaks_only_the_message(self) -> None:
+        rows = [{"type": "assistant.message", "data": {"content": "earlier"}}]
+        self._assert_only_the_message(self._speak_frames(rows, camel_case=True))
 
 
 class InstallHooksTests(unittest.TestCase):
