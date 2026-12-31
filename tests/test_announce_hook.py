@@ -973,6 +973,128 @@ class SilenceWhenRefusedTests(unittest.TestCase):
         self.assertEqual("spoken", outcome)
 
 
+class OnlyTheMessageTests(unittest.TestCase):
+    """By default the announcement is the notes and the message, nothing else.
+
+    The agent, project and branch sentence is spoken only when the person asks
+    for it with `MURMLY_ANNOUNCE_CONTEXT=1`; the log line still carries it.
+    """
+
+    def _frames(self, setting: str | None, context: str = "Agent in project.") -> list[tuple[str, str]]:
+        frames: list[tuple[str, str]] = []
+        environment = {k: v for k, v in os.environ.items() if k != "MURMLY_ANNOUNCE_CONTEXT"}
+        if setting is not None:
+            environment["MURMLY_ANNOUNCE_CONTEXT"] = setting
+        with (
+            patch.dict(os.environ, environment, clear=True),
+            patch.object(announce.Session, "declare", lambda self: ""),
+            patch.object(announce, "play_chime", lambda: "chime"),
+            patch.object(announce.Session, "speak", lambda self, name, text: frames.append((name, text))),
+            patch.object(announce.Session, "end", lambda self: None),
+            patch.object(announce.Session, "wait_until_heard", lambda self: "spoken"),
+        ):
+            announce.announce(context, "The message.", announce.SOURCE_VOICE_NOTE)
+        return frames
+
+    def test_unset_speaks_only_the_message(self) -> None:
+        self.assertEqual([(announce.SOURCE_VOICE_NOTE, "The message.")], self._frames(None))
+
+    def test_zero_speaks_only_the_message(self) -> None:
+        self.assertEqual([(announce.SOURCE_VOICE_NOTE, "The message.")], self._frames("0"))
+
+    def test_one_speaks_the_sentence_before_the_message(self) -> None:
+        self.assertEqual(
+            [("context", "Agent in project."), (announce.SOURCE_VOICE_NOTE, "The message.")],
+            self._frames("1"),
+        )
+
+    def test_one_with_an_empty_context_sends_no_context_frame(self) -> None:
+        self.assertEqual([(announce.SOURCE_VOICE_NOTE, "The message.")], self._frames("1", context=""))
+
+
+class OnlyTheMessageEndToEndTests(unittest.TestCase):
+    """The shipped script against a fake daemon: what is actually sent to speak."""
+
+    def _speak_frames(self, rows: list[dict]) -> list[dict]:
+        if not hasattr(socket, "AF_UNIX"):
+            self.skipTest("no AF_UNIX on this platform")
+        directory = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, directory, True)
+        project = directory / "secretproject"
+        project.mkdir()
+        transcript = directory / "transcript.jsonl"
+        transcript.write_text(jsonl(rows), encoding="utf-8")
+        path = str(directory / "d.sock")
+        frames: list[dict] = []
+
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.addCleanup(server.close)
+        server.bind(path)
+        server.listen(1)
+        server.settimeout(15)
+
+        def daemon() -> None:
+            try:
+                connection, _ = server.accept()
+            except OSError:
+                return
+            with connection:
+                connection.settimeout(15)
+                reader = connection.makefile("rb")
+                reader.readline()  # the speech_session declaration
+                connection.sendall(b'{"ok": true}\n')
+                for line in reader:
+                    frame = json.loads(line)
+                    if frame.get("command") == "end":
+                        break
+                    if frame.get("command") == "speak":
+                        frames.append(frame)
+                connection.sendall(b'{"event": "heard_all"}\n')
+
+        thread = threading.Thread(target=daemon, daemon=True)
+        thread.start()
+        subprocess.run(
+            [sys.executable, str(REPO / "hooks" / "murmly-announce.py")],
+            input=json.dumps(
+                {
+                    "transcript_path": str(transcript),
+                    "last_assistant_message": "<voice-note>All done here.</voice-note>",
+                    "cwd": str(project),
+                }
+            ),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            check=True,
+            timeout=60,
+            env={
+                **os.environ,
+                "MURMLY_ANNOUNCE_FOREGROUND": "1",
+                "MURMLY_ANNOUNCE_CHIME": "0",
+                "MURMLY_ANNOUNCE_CONTEXT": "0",
+                "MURMLY_SOCKET": path,
+            },
+        )
+        thread.join(15)
+        return frames
+
+    def _assert_only_the_message(self, frames: list[dict]) -> None:
+        self.assertEqual(1, len(frames), frames)
+        self.assertEqual(announce.SOURCE_VOICE_NOTE, frames[0]["name"])
+        self.assertEqual("All done here.", frames[0]["text"])
+        for frame in frames:
+            for word in ("Claude Code", "Copilot", "secretproject", "branch"):
+                self.assertNotIn(word, frame["text"])
+
+    def test_claude_code_speaks_only_the_message(self) -> None:
+        rows = [{"type": "assistant", "message": {"content": [{"type": "text", "text": "earlier"}]}}]
+        self._assert_only_the_message(self._speak_frames(rows))
+
+    def test_copilot_speaks_only_the_message(self) -> None:
+        rows = [{"type": "assistant.message", "data": {"content": "earlier"}}]
+        self._assert_only_the_message(self._speak_frames(rows))
+
+
 class InstallHooksTests(unittest.TestCase):
     def setUp(self) -> None:
         self.directory = Path(tempfile.mkdtemp())
