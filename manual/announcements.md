@@ -1,14 +1,13 @@
 # Hearing when your coding assistant finishes
 
 Here is what it sounds like. You look away from the terminal. When the agent
-finishes its turn, you hear three rising notes, then one short sentence
-naming the agent, the project, and the branch — "Claude Code in murmly, on
-branch main." — and then the agent's own summary of what it did.
+finishes its turn, you hear three rising notes, then the agent's own summary
+of what it did. Nothing else is spoken: not the agent, the project, or the
+branch. To hear those too, set `MURMLY_ANNOUNCE_CONTEXT=1`.
 
 | | |
 | --- | --- |
 | three rising notes | so you know a message is arriving before any words start |
-| one short sentence | the agent, the project, and the branch: "Claude Code in murmly, on branch main." |
 | the agent's `<voice-note>` | as it wrote it, up to about a minute |
 | — or a summary of its message | when it wrote no voice note: whole sentences from the opening, capped at about twenty seconds |
 
@@ -125,7 +124,8 @@ an example rather than a note, and is not spoken.
 | --- | --- |
 | `MURMLY_ANNOUNCE_CHIME=0` | speak without the notes |
 | `MURMLY_ANNOUNCE_LOG=<path>` | append a line per turn naming what it said — the agent's own voice note, an extract, or suppressed — or why it stayed quiet |
-| `MURMLY_ANNOUNCE_AGENT=<name>` | name the agent yourself rather than inferring it from the transcript |
+| `MURMLY_ANNOUNCE_CONTEXT=1` | speak one short sentence naming the agent, the project, and the branch before the message: "Claude Code in murmly, on branch main." |
+| `MURMLY_ANNOUNCE_AGENT=<name>` | name the agent yourself rather than inferring it from the transcript. It matters only for that sentence and the log line |
 | `MURMLY_ANNOUNCE_INSTRUCT=0` | stop asking the agent for a voice note, leaving every announcement a summary |
 
 The notes are generated rather than shipped. To use your own, put a WAV at

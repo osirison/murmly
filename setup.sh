@@ -461,7 +461,7 @@ install_announce_hook() {
         --agents "$agents" | while IFS= read -r line; do
         info "$line"
     done
-    note "A finished turn now plays three notes, names the project, and speaks the"
+    note "A finished turn now plays three notes, then speaks the"
     note "agent's own <voice-note> when it writes one, or a summary of its message"
     note "when it does not."
     note "Silence the notes with MURMLY_ANNOUNCE_CHIME=0, stop asking the agent for a"

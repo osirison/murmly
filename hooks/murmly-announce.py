@@ -9,14 +9,16 @@ The message is taken from the payload. The transcript is a fallback for an agent
 that does not send one, and a lagging fallback: when a turn ends it does not yet
 hold that turn's message, so reading it finds the previous turn's.
 
-The announcement is three parts, in this order:
+The announcement is two parts, in this order:
 
   1. Three rising notes, so a person who is not looking at the terminal knows a
      message is arriving before any words start.
-  2. One short sentence naming the agent, the project, and the branch.
-  3. What the agent wrote to be heard.
+  2. What the agent wrote to be heard.
 
-For the third part the agent is asked to mark a passage of its message with a
+A short sentence naming the agent, the project, and the branch is spoken
+between them only with MURMLY_ANNOUNCE_CONTEXT=1. It is always in the log.
+
+For the second part the agent is asked to mark a passage of its message with a
 <voice-note> element, which is announced as it wrote it. A message with no such
 element is announced as it always was: an executive summary extracted from its
 opening sentences. An element left empty announces nothing at all, which is how
@@ -37,6 +39,7 @@ Environment:
   MURMLY_ANNOUNCE_LOG     append a line per run explaining what happened
   MURMLY_ANNOUNCE_AGENT   name the agent rather than inferring it
   MURMLY_ANNOUNCE_CHIME   0 to speak without the notes
+  MURMLY_ANNOUNCE_CONTEXT  1 to speak the agent, project and branch before the message
   MURMLY_ANNOUNCE_FOREGROUND  1 to skip the detach, for testing
 """
 
@@ -109,7 +112,7 @@ MIN_OPENER_CHARACTERS = 45
 # emits a runaway passage from holding the session against the person, who can
 # take it back only by pressing a capture hotkey. Roughly a minute of speech.
 MAX_VOICE_NOTE_CHARACTERS = 1200
-#: What was announced, and so what the second `speak` frame is named. An
+#: What was announced, and so what the message's `speak` frame is named. An
 #: interruption event names the piece it cut off and, by the speech output
 #: specification, may not carry the text itself, so the name is the only place
 #: the distinction can appear in a signal.
@@ -660,6 +663,15 @@ class Session:
         return "gave up waiting to be heard"
 
 
+def speaks_context() -> bool:
+    """Whether the session sentence is spoken. Off unless asked for.
+
+    Read when asked, like `MURMLY_ANNOUNCE_CHIME`, so the detached child sees
+    the setting its parent had.
+    """
+    return os.environ.get("MURMLY_ANNOUNCE_CONTEXT", "0") == "1"
+
+
 def announce(context: str, spoken: str, source: str) -> str:
     """Chime, then speak, and wait for it. Returns why it stopped.
 
@@ -667,9 +679,11 @@ def announce(context: str, spoken: str, source: str) -> str:
     several ordinary reasons -- disabled, in use, a capture running -- and a
     chime with no announcement behind it is worse than silence.
 
-    `source` names the second frame. An interruption event names the piece it
-    cut off and may not carry the text, so the name is where the difference
-    between a passage the agent wrote and an extract of its message shows up.
+    `source` names the message frame, the only one sent unless
+    `MURMLY_ANNOUNCE_CONTEXT=1` puts the session sentence in front of it. An
+    interruption event names the piece it cut off and may not carry the text,
+    so the name is where the difference between a passage the agent wrote and
+    an extract of its message shows up.
     """
     with Session() as session:
         refusal = session.declare()
@@ -679,7 +693,8 @@ def announce(context: str, spoken: str, source: str) -> str:
         note(f"  {play_chime()}")
 
         try:
-            session.speak("context", context)
+            if context and speaks_context():
+                session.speak("context", context)
             session.speak(source, spoken)
             session.end()
         except OSError as error:
